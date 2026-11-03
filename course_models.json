@@ -1,0 +1,14 @@
+{
+  "checked_on": "2026-10-27",
+  "hosted_chat_model": "google/gemini-2.5-flash-lite",
+  "decision_models": [
+    "typesafe/jev-1.14",
+    "inception/mercury-decide"
+  ],
+  "ollama_model": "qwen3:0.6b",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "chat_base_url": "https://openrouter.ai/api/v1",
+  "decisions_url": "https://openrouter.ai/api/alpha/decisions",
+  "note": "The course key is only for API calls from your own course programs. It has a limited dollar budget: check the portal before and after batches and save credit for later work. Decision models use the separate decisions endpoint.",
+  "coding_tool_policy": "Use models currently marked Free in OpenCode. Terminal and desktop are both allowed. Never connect the course OpenRouter key to a coding tool or IDE."
+}
