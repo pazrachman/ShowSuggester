@@ -1,3 +1,5 @@
+import os
+import generator
 import csv
 import sys
 from rapidfuzz import fuzz, process, utils
@@ -202,6 +204,31 @@ def recommend(favourites, shows, shows_by_id, state):
     print_results("NumPy recommendations", numpy_results, shows_by_id)
     print_results("FAISS recommendations", faiss_results, shows_by_id)
 
+# ---------- Invent a show ----------
+
+def invent_show(favourites, shows_by_id):
+    print(f"Favourites: {format_selection(favourites, shows_by_id)}")
+    theme = input("Theme (optional, Enter to skip): ").strip()
+
+    if not os.environ.get("OPENROUTER_API_KEY", "").strip():
+        print("Course API key is missing. Add it to .env for this option.")
+        return
+
+    try:
+        model_id = generator.load_model_id()
+        print(f"Model: {model_id}")
+        print("Generating a fictional show...")
+        client = generator.create_client()
+        text = generator.generate_show(
+            client, model_id, [shows_by_id[show_id] for show_id in favourites], theme
+        )
+    except Exception as error:  # Rejected key, no credit, network or model failure.
+        print(f"Could not generate a show: {str(error)[:200]}")
+        return
+
+    print("Generated fictional show")
+    print(text)
+
 # ---------- Menu ----------
 
 def print_menu(favourites, shows_by_id):
@@ -241,7 +268,7 @@ def main():
         elif choice == "2":
             recommend(favourites, shows, shows_by_id, state)
         elif choice == "3":
-            print("Not implemented yet")
+            invent_show(favourites, shows_by_id)
         elif choice == "4":
             print("Goodbye!")
             break
