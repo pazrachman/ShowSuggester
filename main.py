@@ -169,11 +169,20 @@ def prepare_embeddings(shows, state):
 
     state["vectors"], state["ids"] = vectors, ids
 
+def prepare_index(state):
+    """Build the FAISS index once per run."""
+    if state.get("index") is None:
+        print("Building FAISS index...")
+        state["index"] = recommender.build_faiss_index(state["vectors"])
+        print("FAISS index ready")
+
+
 def recommend(favourites, shows, shows_by_id, state):
     print(f"Recommendations for: {format_selection(favourites, shows_by_id)}")
     try:
         prepare_embeddings(shows, state)
-    except Exception as error:  # Model download, memory or encoding failure.
+        prepare_index(state)
+    except Exception as error:  # Model download, memory, encoding or index failure.
         print(f"Could not prepare recommendations: {error}")
         return
 
@@ -183,10 +192,15 @@ def recommend(favourites, shows, shows_by_id, state):
         print("Cannot recommend from these favourites. Choose another set")
         return
 
-    results = recommender.recommend_numpy(state["vectors"], state["ids"], query, favourites)
+    numpy_results = recommender.recommend_numpy(
+        state["vectors"], state["ids"], query, favourites
+    )
+    faiss_results = recommender.recommend_faiss(
+        state["index"], state["ids"], query, favourites
+    )
     print("Similarity is not a probability")
-    print_results("NumPy recommendations", results, shows_by_id)
-
+    print_results("NumPy recommendations", numpy_results, shows_by_id)
+    print_results("FAISS recommendations", faiss_results, shows_by_id)
 
 # ---------- Menu ----------
 

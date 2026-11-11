@@ -109,6 +109,35 @@ def recommend_numpy(vectors, ids, query, favourite_ids, k=5):
             break
     return results
 
+def build_faiss_index(vectors):
+    """Build an HNSW inner-product index over the float32 unit vectors."""
+    import faiss
+
+    index = faiss.IndexHNSWFlat(EMBEDDING_SIZE, 16, faiss.METRIC_INNER_PRODUCT)
+    index.hnsw.efConstruction = 100
+    index.hnsw.efSearch = 64
+    index.add(np.ascontiguousarray(vectors, dtype=np.float32))
+    return index
+
+
+def recommend_faiss(index, ids, query, favourite_ids, k=5):
+    """Return up to k (id, score) pairs from FAISS, excluding favourites."""
+    scores, rows = index.search(query.reshape(1, -1), k + len(favourite_ids))
+    excluded = set(favourite_ids)
+    results = []
+    seen = set()
+    for score, row in zip(scores[0], rows[0]):
+        if row < 0:  # FAISS returns -1 when it finds fewer neighbours than requested.
+            continue
+        show_id = ids[row]
+        if show_id in excluded or show_id in seen:
+            continue
+        seen.add(show_id)
+        results.append((show_id, float(score)))
+        if len(results) == k:
+            break
+    return results
+
 if __name__ == "__main__":
     # Development check for Step 4.
     from main import load_shows
