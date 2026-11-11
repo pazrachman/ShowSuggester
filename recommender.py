@@ -31,6 +31,33 @@ def encode_shows(model, shows):
     ids = [show["id"] for show in shows]
     return np.asarray(vectors, dtype=np.float32), ids
 
+def search_vector(vectors, ids, favourite_ids):
+    """Average the favourites' vectors and normalize the result to length 1."""
+    row_of = {show_id: row for row, show_id in enumerate(ids)}
+    favourite_vectors = vectors[[row_of[show_id] for show_id in favourite_ids]]
+    average = favourite_vectors.mean(axis=0)
+    length = np.linalg.norm(average)
+    if not np.isfinite(length) or length == 0:
+        raise ValueError("the average favourite vector has zero length")
+    return (average / length).astype(np.float32)
+
+
+def recommend_numpy(vectors, ids, query, favourite_ids, k=5):
+    """Return the top k (id, score) pairs by dot product, excluding favourites.
+
+    Equal scores are ordered by show ID so results are repeatable.
+    """
+    scores = vectors @ query
+    excluded = set(favourite_ids)
+    order = sorted(range(len(ids)), key=lambda row: (-scores[row], ids[row]))
+    results = []
+    for row in order:
+        if ids[row] in excluded:
+            continue
+        results.append((ids[row], float(scores[row])))
+        if len(results) == k:
+            break
+    return results
 
 if __name__ == "__main__":
     # Development check for Step 4.

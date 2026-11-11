@@ -1,6 +1,7 @@
 import csv
 import sys
 from rapidfuzz import fuzz, process, utils
+import recommender
 
 CSV_PATH = "shows.csv"
 MAX_FAVOURITES = 3
@@ -134,6 +135,45 @@ def choose_favourites(shows_by_id, current):
             if chosen_id is not None:
                 add_show(selected, chosen_id, shows_by_id)
 
+
+# ---------- Recommendations ----------
+
+def print_results(heading, results, shows_by_id):
+    print()
+    print(heading)
+    for rank, (show_id, score) in enumerate(results, start=1):
+        show = shows_by_id[show_id]
+        print(f"{rank}. {show_id} | {show['title']} | {show_year(show)} | Similarity: {score:.4f}")
+        print(f"   {show['description']}")
+
+
+def prepare_embeddings(shows, state):
+    """Create the vectors once per run and keep them in memory."""
+    if state.get("vectors") is None:
+        print(f"Creating embeddings for {len(shows)} shows")
+        model = recommender.load_model()
+        state["vectors"], state["ids"] = recommender.encode_shows(model, shows)
+
+
+def recommend(favourites, shows, shows_by_id, state):
+    print(f"Recommendations for: {format_selection(favourites, shows_by_id)}")
+    try:
+        prepare_embeddings(shows, state)
+    except Exception as error:  # Model download, memory or encoding failure.
+        print(f"Could not prepare recommendations: {error}")
+        return
+
+    try:
+        query = recommender.search_vector(state["vectors"], state["ids"], favourites)
+    except ValueError:
+        print("Cannot recommend from these favourites. Choose another set")
+        return
+
+    results = recommender.recommend_numpy(state["vectors"], state["ids"], query, favourites)
+    print("Similarity is not a probability")
+    print_results("NumPy recommendations", results, shows_by_id)
+
+
 # ---------- Menu ----------
 
 def print_menu(favourites, shows_by_id):
@@ -161,17 +201,19 @@ def main():
 
     shows_by_id = {show["id"]: show for show in shows}
     favourites = []
+    state = {}
 
     while True:
         print_menu(favourites, shows_by_id)
         choice = input("Choice: ").strip()
         if choice == "1":
             favourites = choose_favourites(shows_by_id, favourites)
-        elif choice in ("2", "3"):
-            if not favourites:
-                print("Choose favourites first using option 1")
-            else:
-                print("Not implemented yet")
+        elif choice in ("2", "3") and not favourites:
+            print("Choose favourites first using option 1")
+        elif choice == "2":
+            recommend(favourites, shows, shows_by_id, state)
+        elif choice == "3":
+            print("Not implemented yet")
         elif choice == "4":
             print("Goodbye!")
             break
