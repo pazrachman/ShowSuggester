@@ -1,7 +1,13 @@
 import numpy as np
+import hashlib
+import json
+import os
 
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDING_SIZE = 384
+CACHE_DIR = "cache"
+VECTORS_FILE = "embeddings.npy"
+META_FILE = "embeddings.json"
 
 
 def embedding_text(show):
@@ -30,6 +36,50 @@ def encode_shows(model, shows):
     )
     ids = [show["id"] for show in shows]
     return np.asarray(vectors, dtype=np.float32), ids
+
+def catalogue_hash(shows):
+    """SHA-256 of the ordered IDs and embedding texts. Stable between runs, unlike hash()."""
+    pairs = [[show["id"], embedding_text(show)] for show in shows]
+    text = json.dumps(pairs, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def save_cache(vectors, ids, shows, cache_dir=CACHE_DIR):
+    """Write the vectors, then the metadata that marks them as valid."""
+    os.makedirs(cache_dir, exist_ok=True)
+    np.save(os.path.join(cache_dir, VECTORS_FILE), vectors)
+    meta = {"model_id": MODEL_ID, "catalogue_hash": catalogue_hash(shows), "ids": ids}
+    with open(os.path.join(cache_dir, META_FILE), "w", encoding="utf-8") as f:
+        json.dump(meta, f)
+
+
+def load_cache(shows, cache_dir=CACHE_DIR):
+    """Return (status, vectors, ids). status is "loaded", "missing" or "invalid"."""
+    vectors_path = os.path.join(cache_dir, VECTORS_FILE)
+    meta_path = os.path.join(cache_dir, META_FILE)
+    if not os.path.exists(vectors_path) and not os.path.exists(meta_path):
+        return "missing", None, None
+
+    try:
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+        vectors = np.load(vectors_path, allow_pickle=False)
+    except (OSError, ValueError):
+        return "invalid", None, None
+
+    expected_ids = [show["id"] for show in shows]
+    valid = (
+        isinstance(meta, dict)
+        and meta.get("model_id") == MODEL_ID
+        and meta.get("catalogue_hash") == catalogue_hash(shows)
+        and meta.get("ids") == expected_ids
+        and vectors.dtype == np.float32
+        and vectors.shape == (len(shows), EMBEDDING_SIZE)
+        and bool(np.isfinite(vectors).all())
+    )
+    if not valid:
+        return "invalid", None, None
+    return "loaded", vectors, expected_ids
 
 def search_vector(vectors, ids, favourite_ids):
     """Average the favourites' vectors and normalize the result to length 1."""

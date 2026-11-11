@@ -148,12 +148,26 @@ def print_results(heading, results, shows_by_id):
 
 
 def prepare_embeddings(shows, state):
-    """Create the vectors once per run and keep them in memory."""
-    if state.get("vectors") is None:
+    """Load vectors from the disk cache, or create and save them. Keep them in memory."""
+    if state.get("vectors") is not None:
+        return
+
+    status, vectors, ids = recommender.load_cache(shows)
+    if status == "loaded":
+        print(f"Loaded cached embeddings for {len(ids)} shows")
+    else:
+        if status == "invalid":
+            print("Rebuilding embedding cache")
         print(f"Creating embeddings for {len(shows)} shows")
         model = recommender.load_model()
-        state["vectors"], state["ids"] = recommender.encode_shows(model, shows)
+        vectors, ids = recommender.encode_shows(model, shows)
+        try:
+            recommender.save_cache(vectors, ids, shows)
+            print("Embeddings saved to cache")
+        except OSError as error:
+            print(f"Could not save embedding cache: {error}")
 
+    state["vectors"], state["ids"] = vectors, ids
 
 def recommend(favourites, shows, shows_by_id, state):
     print(f"Recommendations for: {format_selection(favourites, shows_by_id)}")
