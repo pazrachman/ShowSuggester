@@ -1,6 +1,6 @@
 numpy
 sentence-transformers
-faiss-cpu
+faiss-cpu<1.16
 rapidfuzz
 threadpoolctl
 openai
