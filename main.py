@@ -1,5 +1,6 @@
 import csv
 import sys
+from rapidfuzz import fuzz, process, utils
 
 CSV_PATH = "shows.csv"
 MAX_FAVOURITES = 3
@@ -46,6 +47,42 @@ def describe_show(show):
 def format_selection(show_ids, shows_by_id):
     return ", ".join(f"{show_id} ({shows_by_id[show_id]['title']})" for show_id in show_ids)
 
+# ---------- Title search ----------
+
+def search_titles(query, shows, limit=3):
+    """Return ("exact", rows) for exact title matches, else ("fuzzy", up to `limit` rows)."""
+    wanted = query.strip().lower()
+    exact = [show for show in shows if show["title"].strip().lower() == wanted]
+    if exact:
+        return "exact", exact
+
+    titles = [show["title"] for show in shows]
+    results = process.extract(
+        query, titles, scorer=fuzz.WRatio, processor=utils.default_process, limit=limit
+    )
+    # Each result is (title, score, index); the index keeps duplicate titles apart.
+    return "fuzzy", [shows[index] for _, _, index in results]
+
+
+def choose_from_matches(query, shows):
+    """Show title matches and return the chosen ID, or None on cancel or no matches."""
+    kind, matches = search_titles(query, shows)
+    if not matches:
+        print("No matches found")
+        return None
+
+    print("Matching shows:" if kind == "exact" else "Suggested shows:")
+    for show in matches:
+        print(describe_show(show))
+
+    listed_ids = {show["id"] for show in matches}
+    while True:
+        answer = input("Choose a listed ID or cancel: ").strip().lower()
+        if answer == "cancel":
+            return None
+        if answer in listed_ids:
+            return answer
+        print("Please choose a listed ID")
 
 # ---------- Favourite selection ----------
 
@@ -93,9 +130,9 @@ def choose_favourites(shows_by_id, current):
         elif command.startswith("tvmaze-"):
             print("Unknown show ID")
         else:
-            # Title search is added in Step 3.
-            print("No matches found")
-
+            chosen_id = choose_from_matches(text, list(shows_by_id.values()))
+            if chosen_id is not None:
+                add_show(selected, chosen_id, shows_by_id)
 
 # ---------- Menu ----------
 
