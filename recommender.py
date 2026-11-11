@@ -1,7 +1,8 @@
-import numpy as np
 import hashlib
 import json
 import os
+
+import numpy as np
 
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDING_SIZE = 384

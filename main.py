@@ -1,8 +1,11 @@
-import os
-import generator
 import csv
+import os
 import sys
+
+from openai import OpenAIError
 from rapidfuzz import fuzz, process, utils
+
+import generator
 import recommender
 
 CSV_PATH = "shows.csv"
@@ -184,7 +187,7 @@ def recommend(favourites, shows, shows_by_id, state):
     try:
         prepare_embeddings(shows, state)
         prepare_index(state)
-    except Exception as error:  # Model download, memory, encoding or index failure.
+    except (OSError, RuntimeError, ValueError, MemoryError, ImportError) as error:
         print(f"Could not prepare recommendations: {error}")
         return
 
@@ -222,7 +225,7 @@ def invent_show(favourites, shows_by_id):
         text = generator.generate_show(
             client, model_id, [shows_by_id[show_id] for show_id in favourites], theme
         )
-    except Exception as error:  # Rejected key, no credit, network or model failure.
+    except (OpenAIError, OSError, KeyError, ValueError) as error:
         print(f"Could not generate a show: {str(error)[:200]}")
         return
 
